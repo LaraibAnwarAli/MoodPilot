@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../services/api';
 import StatCard from '../components/StatCard';
 import MoodCard from '../components/MoodCard';
-import { Palette, FileText, Layout, FolderHeart, Plus, Compass, Sparkles, AlertCircle } from 'lucide-react';
+import { Palette, FileText, Layout, FolderHeart, Plus, Compass, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
 
 const Dashboard = () => {
   const [moodboards, setMoodboards] = useState([]);
@@ -15,7 +15,7 @@ const Dashboard = () => {
     try {
       setLoading(true);
       setError('');
-      
+
       const [mbRes, briefsRes] = await Promise.all([
         api.get('/moodboards'),
         api.get('/briefs')
@@ -38,9 +38,7 @@ const Dashboard = () => {
   const handleDeleteMoodboard = async (id) => {
     try {
       await api.delete(`/moodboards/${id}`);
-      // Remove deleted item from local state
       setMoodboards((prev) => prev.filter((item) => item.id !== id));
-      // Re-fetch briefs because they cascade delete in Postgres
       const briefsRes = await api.get('/briefs');
       setBriefs(briefsRes.data.briefs || []);
     } catch (err) {
@@ -51,112 +49,180 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div class="flex-1 flex items-center justify-center p-8 bg-brand-darkBg text-gray-200">
-        <div class="flex flex-col items-center space-y-4">
-          <div class="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin"></div>
-          <p class="font-display text-sm text-gray-400">Loading dashboard assets...</p>
+      <div className="flex-1 flex items-center justify-center p-8 min-h-[60vh]">
+        <div className="flex flex-col items-center space-y-5">
+          {/* Animated spinner with glow */}
+          <div className="relative">
+            <div className="w-14 h-14 rounded-full border-2 border-brand-500/20 border-t-brand-500 animate-spin" />
+            <div className="absolute inset-0 rounded-full bg-brand-500/10 blur-xl animate-pulse" />
+          </div>
+          <div className="text-center space-y-1">
+            <p className="font-display font-semibold text-sm text-gray-300">Loading dashboard...</p>
+            <p className="text-[11px] text-gray-600">Fetching your brand assets</p>
+          </div>
         </div>
       </div>
     );
   }
 
-  // Calculate distinct brand vibes generated
   const activeVibes = [...new Set(moodboards.map(m => m.brand_vibe))];
   const totalVibesCount = activeVibes.length;
 
+  const statCards = [
+    {
+      title: 'Total Moodboards',
+      value: moodboards.length,
+      subtext: 'Creative directions generated',
+      icon: Palette,
+      colorClass: 'text-brand-400',
+      gradientFrom: 'from-brand-600',
+      gradientTo: 'to-indigo-600',
+    },
+    {
+      title: 'Total Briefs',
+      value: briefs.length,
+      subtext: 'Client-ready proposals',
+      icon: FileText,
+      colorClass: 'text-indigo-400',
+      gradientFrom: 'from-indigo-600',
+      gradientTo: 'to-blue-600',
+    },
+    {
+      title: 'Unique Vibes',
+      value: totalVibesCount,
+      subtext: 'Distinct aesthetic styles',
+      icon: Layout,
+      colorClass: 'text-purple-400',
+      gradientFrom: 'from-purple-600',
+      gradientTo: 'to-pink-600',
+    },
+    {
+      title: 'Active Projects',
+      value: moodboards.length > 0 ? 1 : 0,
+      subtext: 'Current workspaces open',
+      icon: FolderHeart,
+      colorClass: 'text-pink-400',
+      gradientFrom: 'from-pink-600',
+      gradientTo: 'to-rose-600',
+    },
+  ];
+
   return (
-    <div class="flex-1 p-6 md:p-8 space-y-8 overflow-y-auto max-w-7xl mx-auto w-full">
+    <div className="flex-1 p-6 md:p-8 space-y-8 overflow-y-auto max-w-7xl mx-auto w-full">
+
       {/* Welcome Banner */}
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/5">
+      <div className="animate-fade-in-up flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-white/5">
         <div>
-          <h2 class="font-display font-bold text-2xl md:text-3xl text-white tracking-tight flex items-center space-x-2">
-            <span>Project Workspace</span>
-            <Sparkles size={20} class="text-brand-500 animate-pulse" />
-          </h2>
-          <p class="text-xs text-gray-400">Configure moodboards, generate style variables, and structure briefs instantly.</p>
+          <div className="flex items-center space-x-2.5 mb-2">
+            <div className="p-1.5 rounded-lg bg-brand-500/15 border border-brand-500/20">
+              <Sparkles size={14} className="text-brand-400" />
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-400/70 font-mono">Studio Dashboard</span>
+          </div>
+          <h1 className="font-display font-extrabold text-3xl md:text-4xl text-white tracking-tight">
+            Project{' '}
+            <span className="gradient-text-vibrant">Workspace</span>
+          </h1>
+          <p className="text-sm text-gray-500 mt-1.5 max-w-md">
+            Configure moodboards, generate style variables, and structure briefs instantly.
+          </p>
         </div>
 
-        <Link
-          to="/create-moodboard"
-          class="inline-flex items-center space-x-2 px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-sm font-semibold font-display text-white tracking-wide shadow-lg shadow-brand-500/10 hover:shadow-brand-500/20 transition-all border border-brand-500/20 self-start md:self-auto"
-        >
-          <Plus size={16} />
-          <span>New Moodboard</span>
-        </Link>
+        <div className="flex items-center space-x-3 self-start md:self-auto">
+          {/* Refresh button */}
+          <button
+            onClick={fetchDashboardData}
+            title="Refresh data"
+            className="p-2.5 rounded-xl glass-card border-white/8 text-gray-400 hover:text-white hover:border-white/15 transition-all duration-200"
+          >
+            <RefreshCw size={16} />
+          </button>
+
+          {/* Primary CTA */}
+          <Link
+            to="/create-moodboard"
+            className="inline-flex items-center space-x-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 active:scale-95 text-sm font-bold font-display text-white tracking-wide shadow-brand-md hover:shadow-brand-lg transition-all duration-300 btn-glow border border-brand-500/20"
+          >
+            <Plus size={16} strokeWidth={2.5} />
+            <span>New Moodboard</span>
+          </Link>
+        </div>
       </div>
 
-      {/* API Connection Error Callout */}
+      {/* API Error Callout */}
       {error && (
-        <div class="flex items-center space-x-2.5 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-200 text-xs">
-          <AlertCircle size={18} class="flex-shrink-0" />
-          <p>{error}</p>
+        <div className="animate-fade-in-up flex items-start space-x-3 p-4 rounded-2xl bg-red-500/8 border border-red-500/20 text-red-300">
+          <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold font-display mb-0.5">Connection Error</p>
+            <p className="text-xs text-red-400/80">{error}</p>
+          </div>
         </div>
       )}
 
       {/* KPI Stats Grid */}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatCard 
-          title="Total Moodboards" 
-          value={moodboards.length} 
-          subtext="Generated creative directions" 
-          icon={Palette} 
-          colorClass="text-brand-500" 
-        />
-        <StatCard 
-          title="Total Briefs" 
-          value={briefs.length} 
-          subtext="Client-ready proposals locked" 
-          icon={FileText} 
-          colorClass="text-indigo-400" 
-        />
-        <StatCard 
-          title="Unique Vibes" 
-          value={totalVibesCount} 
-          subtext="Distinct aesthetic styles mapped" 
-          icon={Layout} 
-          colorClass="text-purple-400" 
-        />
-        <StatCard 
-          title="Active Projects" 
-          value={moodboards.length > 0 ? 1 : 0} 
-          subtext="Current active workspaces" 
-          icon={FolderHeart} 
-          colorClass="text-pink-400" 
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {statCards.map((card, i) => (
+          <div key={card.title} style={{ animationDelay: `${i * 80}ms` }}>
+            <StatCard {...card} />
+          </div>
+        ))}
       </div>
 
-      {/* Moodboard List Grid Section */}
-      <div class="space-y-4">
-        <h4 class="font-display font-bold text-lg text-white tracking-tight">
-          Recent Moodboards
-        </h4>
-
-        {moodboards.length === 0 ? (
-          <div class="glass-card p-10 md:p-14 rounded-3xl border-white/5 flex flex-col items-center justify-center text-center space-y-5 max-w-xl mx-auto mt-4">
-            <div class="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400">
-              <Compass size={32} class="text-brand-500" />
-            </div>
-            <div class="space-y-1">
-              <h5 class="font-display font-semibold text-lg text-white">No Moodboards Active</h5>
-              <p class="text-xs text-gray-400 max-w-xs mx-auto leading-relaxed">
-                Generate your first brand kit moodboard using our smart template config engine to see variables display.
-              </p>
-            </div>
+      {/* Moodboard Grid Section */}
+      <div className="space-y-5 animate-fade-in-up delay-300">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <h2 className="font-display font-bold text-xl text-white tracking-tight">Recent Moodboards</h2>
+            {moodboards.length > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-brand-500/15 border border-brand-500/25 text-brand-300 text-xs font-bold font-display">
+                {moodboards.length}
+              </span>
+            )}
+          </div>
+          {moodboards.length > 0 && (
             <Link
               to="/create-moodboard"
-              class="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-brand-500 text-xs font-semibold font-display text-gray-200 transition-all"
+              className="text-xs text-gray-500 hover:text-brand-300 transition-colors font-display font-medium flex items-center space-x-1"
             >
-              <span>Get Started</span>
+              <Plus size={12} />
+              <span>Add new</span>
+            </Link>
+          )}
+        </div>
+
+        {moodboards.length === 0 ? (
+          /* Empty State */
+          <div className="glass-card p-12 md:p-16 rounded-3xl border-white/5 flex flex-col items-center justify-center text-center space-y-6 max-w-lg mx-auto">
+            {/* Animated icon */}
+            <div className="relative">
+              <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-brand-950 to-brand-darkCard border border-brand-500/20 flex items-center justify-center shadow-brand-md">
+                <Compass size={36} className="text-brand-400" strokeWidth={1.5} />
+              </div>
+              <div className="absolute inset-0 rounded-3xl bg-brand-500/10 blur-xl animate-pulse-slow" />
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="font-display font-bold text-xl text-white">No Moodboards Yet</h3>
+              <p className="text-sm text-gray-500 max-w-[260px] mx-auto leading-relaxed">
+                Generate your first brand kit moodboard to see your creative direction come to life.
+              </p>
+            </div>
+
+            <Link
+              to="/create-moodboard"
+              className="inline-flex items-center space-x-2 px-6 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-sm font-bold font-display text-white shadow-brand-md hover:shadow-brand-lg transition-all btn-glow"
+            >
+              <Sparkles size={15} />
+              <span>Create First Moodboard</span>
             </Link>
           </div>
         ) : (
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {moodboards.map((mb) => (
-              <MoodCard 
-                key={mb.id} 
-                moodboard={mb} 
-                onDelete={handleDeleteMoodboard} 
-              />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {moodboards.map((mb, i) => (
+              <div key={mb.id} style={{ animationDelay: `${i * 60}ms` }}>
+                <MoodCard moodboard={mb} onDelete={handleDeleteMoodboard} />
+              </div>
             ))}
           </div>
         )}
